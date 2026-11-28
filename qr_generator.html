@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Studio – Generate QR Codes for Long Text & URLs</title>
+<style>
+  :root {
+    --bg1: #0f0c29; --bg2: #302b63; --bg3: #24243e;
+    --glass: rgba(255,255,255,.08);
+    --glass-border: rgba(255,255,255,.16);
+    --ink: #f3f4ff; --muted: #a5a8c9;
+    --accent: #8b5cf6; --accent2: #06b6d4;
+    --danger: #fb7185; --ok: #34d399;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(135deg, var(--bg1), var(--bg2) 55%, var(--bg3));
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+
+  /* floating glow blobs */
+  .blob { position: fixed; border-radius: 50%; filter: blur(80px); opacity: .45; z-index: 0; pointer-events: none;
+          animation: float 16s ease-in-out infinite; }
+  .blob.b1 { width: 380px; height: 380px; background: #7c3aed; top: -100px; left: -80px; }
+  .blob.b2 { width: 420px; height: 420px; background: #0891b2; bottom: -140px; right: -100px; animation-delay: -6s; }
+  .blob.b3 { width: 260px; height: 260px; background: #db2777; top: 45%; left: 55%; opacity: .25; animation-delay: -11s; }
+  @keyframes float { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(40px,-30px) scale(1.12); } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 40px 20px 60px; }
+
+  header { text-align: center; margin-bottom: 34px; }
+  .logo { display: inline-flex; align-items: center; gap: 12px; }
+  .logo-mark { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+               background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 8px 24px rgba(139,92,246,.5); }
+  .logo-mark svg { width: 26px; height: 26px; }
+  h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 2.7rem); letter-spacing: -.02em; font-weight: 800;
+       background: linear-gradient(90deg, #fff, #c4b5fd 50%, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { margin: 10px auto 0; max-width: 560px; color: var(--muted); line-height: 1.55; }
+
+  .grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 22px; padding: 24px;
+          backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .card h2 { margin: 0 0 14px; font-size: .78rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 700; }
+
+  textarea { width: 100%; min-height: 190px; resize: vertical; padding: 16px; border-radius: 14px; font: inherit; line-height: 1.5;
+             color: var(--ink); background: rgba(10,8,35,.55); border: 1px solid var(--glass-border); transition: .2s; }
+  textarea::placeholder { color: #7c7fa8; }
+  textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(139,92,246,.25); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; justify-content: space-between; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: .8rem; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.07); border: 1px solid var(--glass-border); color: var(--muted); }
+  .chip b { color: var(--ink); }
+
+  .meter { height: 6px; border-radius: 9px; background: rgba(255,255,255,.1); margin-top: 12px; overflow: hidden; }
+  .meter > i { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, var(--ok), var(--accent2)); transition: width .25s, background .25s; }
+  .meter.warn > i { background: linear-gradient(90deg, #fbbf24, #f97316); }
+  .meter.over > i { background: linear-gradient(90deg, #f43f5e, var(--danger)); }
+
+  .btn { font: inherit; font-weight: 600; font-size: .85rem; border: 1px solid var(--glass-border); color: var(--ink);
+         background: rgba(255,255,255,.08); padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: .18s; }
+  .btn:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+  .btn.primary { border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 8px 22px rgba(139,92,246,.4); padding: 12px 18px; }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; margin-top: 22px; }
+  @media (max-width: 560px) { .opts { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field > span { font-size: .8rem; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .field > span em { font-style: normal; color: var(--ink); }
+  .full { grid-column: 1 / -1; }
+
+  .seg { display: flex; background: rgba(10,8,35,.55); border: 1px solid var(--glass-border); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; font: inherit; font-size: .82rem; font-weight: 600; padding: 8px 4px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; cursor: pointer; transition: .18s; }
+  .seg button.on { background: linear-gradient(135deg, var(--accent), #6d28d9); color: #fff; box-shadow: 0 4px 14px rgba(139,92,246,.45); }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 9px; background: rgba(255,255,255,.14); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); cursor: pointer; }
+
+  .colors { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .color-pick { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); }
+  input[type=color] { width: 40px; height: 34px; padding: 0; border: 2px solid var(--glass-border); border-radius: 10px; background: none; cursor: pointer; }
+  .swatches { display: flex; gap: 8px; margin-left: auto; }
+  .sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); cursor: pointer; transition: .15s; }
+  .sw:hover { transform: scale(1.18); }
+
+  /* preview */
+  .preview { position: sticky; top: 20px; text-align: center; }
+  .qr-frame { position: relative; display: grid; place-items: center; aspect-ratio: 1; width: 100%; max-width: 380px; margin: 0 auto;
+              border-radius: 20px; background: rgba(255,255,255,.06); border: 1px dashed var(--glass-border); overflow: hidden; }
+  .qr-frame.has { border-style: solid; background: #fff; box-shadow: 0 0 0 6px rgba(255,255,255,.08), 0 20px 50px rgba(139,92,246,.35); animation: pop .35s ease; }
+  @keyframes pop { from { transform: scale(.94); opacity: .5; } to { transform: scale(1); opacity: 1; } }
+  canvas { width: 100%; height: 100%; display: none; image-rendering: pixelated; }
+  .qr-frame.has canvas { display: block; }
+  .empty { padding: 24px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+  .empty svg { width: 64px; height: 64px; opacity: .55; margin-bottom: 10px; }
+  .qr-frame.has .empty { display: none; }
+
+  .status { min-height: 22px; margin-top: 14px; font-size: .85rem; color: var(--muted); }
+  .status.err { color: var(--danger); font-weight: 600; }
+  .status.ok { color: var(--ok); }
+
+  .downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .downloads .primary { grid-column: 1 / -1; }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 90px); padding: 12px 20px; border-radius: 12px; z-index: 5;
+           background: rgba(20,18,50,.95); border: 1px solid var(--glass-border); font-size: .88rem; transition: transform .3s; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .toast.show { transform: translate(-50%, 0); }
+
+  footer { text-align: center; margin-top: 30px; color: #7c7fa8; font-size: .8rem; }
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/>
+        </svg>
+      </div>
+      <h1>QR Studio</h1>
+    </div>
+    <p>Turn any URL or long block of text into a crisp, scannable QR code. Generated live in your browser – nothing is uploaded.</p>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT: input + options -->
+    <section class="card">
+      <h2>Your content</h2>
+      <textarea id="text" placeholder="Paste a URL or type a long message here…" spellcheck="false"></textarea>
+
+      <div class="toolbar">
+        <div class="chips">
+          <span class="chip"><b id="chars">0</b> chars</span>
+          <span class="chip"><b id="bytes">0</b> bytes</span>
+          <span class="chip">Capacity <b id="cap">–</b></span>
+        </div>
+        <div style="display:flex; gap:8px">
+          <button class="btn" id="paste">Paste</button>
+          <button class="btn" id="example">Example</button>
+          <button class="btn" id="clear">Clear</button>
+        </div>
+      </div>
+      <div class="meter" id="meter"><i></i></div>
+
+      <div class="opts">
+        <div class="field full">
+          <span>Error correction <em id="ecHint">Low · max data</em></span>
+          <div class="seg" id="ec">
+            <button data-v="L" class="on">L</button><button data-v="M">M</button>
+            <button data-v="Q">Q</button><button data-v="H">H</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Module style</span>
+          <div class="seg" id="shape">
+            <button data-v="square" class="on">Square</button><button data-v="rounded">Rounded</button><button data-v="dots">Dots</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Export size <em id="sizeVal">1024 px</em></span>
+          <input type="range" id="size" min="256" max="2048" step="128" value="1024">
+        </div>
+
+        <div class="field">
+          <span>Quiet zone <em id="marginVal">4</em></span>
+          <input type="range" id="margin" min="0" max="10" step="1" value="4">
+        </div>
+
+        <div class="field">
+          <span>Colors</span>
+          <div class="colors">
+            <label class="color-pick"><input type="color" id="fg1" value="#4c1d95"> Start</label>
+            <label class="color-pick"><input type="color" id="fg2" value="#0e7490"> End</label>
+            <label class="color-pick"><input type="color" id="bg" value="#ffffff"> BG</label>
+          </div>
+        </div>
+
+        <div class="field full">
+          <span>Quick themes</span>
+          <div class="swatches" style="margin-left:0" id="swatches"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: preview -->
+    <aside class="card preview">
+      <h2>Preview</h2>
+      <div class="qr-frame" id="frame">
+        <canvas id="canvas" width="1024" height="1024"></canvas>
+        <div class="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/>
+          </svg><br>Your QR code will appear here as you type.
+        </div>
+      </div>
+      <div class="status" id="status"></div>
+      <div class="downloads">
+        <button class="btn primary" id="dlPng" disabled>⬇ Download PNG</button>
+        <button class="btn" id="dlSvg" disabled>Download SVG</button>
+        <button class="btn" id="copy" disabled>Copy image</button>
+      </div>
+    </aside>
+  </div>
+
+  <footer>Tip: for best scanning keep strong contrast between code and background, and prefer lower error correction for very long text.</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = { ec: "L", shape: "square" };
+  let current = null; // { qr, count }
+
+  // Use UTF-8 so emoji / non-latin text encode correctly
+  qrcode.stringToBytes = s => Array.from(new TextEncoder().encode(s));
+
+  // Approximate byte capacity at version 40 (byte mode)
+  const CAPACITY = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+  const EC_HINT = { L: "Low · max data", M: "Medium", Q: "Quartile", H: "High · most robust" };
+
+  const THEMES = [
+    ["#4c1d95", "#0e7490"], ["#111827", "#111827"], ["#be185d", "#7c3aed"],
+    ["#047857", "#0369a1"], ["#b45309", "#be123c"], ["#1e3a8a", "#6d28d9"]
+  ];
+  THEMES.forEach(([a, b]) => {
+    const s = document.createElement("button");
+    s.className = "sw"; s.title = "Apply theme";
+    s.style.background = `linear-gradient(135deg, ${a}, ${b})`;
+    s.onclick = () => { $("fg1").value = a; $("fg2").value = b; render(); };
+    $("swatches").appendChild(s);
+  });
+
+  const toast = msg => {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2000);
+  };
+  const setStatus = (msg, cls = "") => { const s = $("status"); s.textContent = msg; s.className = "status " + cls; };
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+  function updateStats(text) {
+    const bytes = new TextEncoder().encode(text).length;
+    const cap = CAPACITY[state.ec];
+    $("chars").textContent = text.length.toLocaleString();
+    $("bytes").textContent = bytes.toLocaleString();
+    $("cap").textContent = cap.toLocaleString();
+    const pct = Math.min(100, bytes / cap * 100);
+    const m = $("meter"); m.firstElementChild.style.width = pct + "%";
+    m.className = "meter" + (pct > 100 || bytes > cap ? " over" : pct > 80 ? " warn" : "");
+    return bytes;
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // Finder pattern areas (3 corners) are kept square-ish so scanners lock on reliably
+  function inFinder(r, c, n) {
+    return (r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8);
+  }
+
+  function draw(canvas, size) {
+    const { qr, count } = current;
+    const margin = +$("margin").value;
+    const total = count + margin * 2;
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const cell = size / total;
+
+    ctx.fillStyle = $("bg").value; ctx.fillRect(0, 0, size, size);
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, $("fg1").value); grad.addColorStop(1, $("fg2").value);
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    for (let r = 0; r < count; r++) for (let c = 0; c < count; c++) {
+      if (!qr.isDark(r, c)) continue;
+      const x0 = Math.round((c + margin) * cell), y0 = Math.round((r + margin) * cell);
+      const w = Math.round((c + margin + 1) * cell) - x0, h = Math.round((r + margin + 1) * cell) - y0;
+      const finder = inFinder(r, c, count);
+      if (state.shape === "square" || (finder && state.shape === "dots")) {
+        ctx.rect(x0, y0, w, h);
+      } else if (state.shape === "rounded") {
+        roundRect(ctx, x0, y0, w, h, Math.min(w, h) * (finder ? .25 : .38));
+      } else { // dots
+        const rad = Math.min(w, h) * .46;
+        ctx.moveTo(x0 + w / 2 + rad, y0 + h / 2);
+        ctx.arc(x0 + w / 2, y0 + h / 2, rad, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  }
+
+  function buildSvg() {
+    const { qr, count } = current;
+    const margin = +$("margin").value, total = count + margin * 2;
+    const f = $("fg1").value, g = $("fg2").value, bg = $("bg").value;
+    let shapes = "";
+    for (let r = 0; r < count; r++) for (let c = 0; c < count; c++) {
+      if (!qr.isDark(r, c)) continue;
+      const x = c + margin, y = r + margin, finder = inFinder(r, c, count);
+      if (state.shape === "square" || (finder && state.shape === "dots"))
+        shapes += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`;
+      else if (state.shape === "rounded")
+        shapes += `<rect x="${x}" y="${y}" width="1.02" height="1.02" rx="${finder ? .25 : .38}"/>`;
+      else shapes += `<circle cx="${x + .5}" cy="${y + .5}" r=".46"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="1024" height="1024" shape-rendering="geometricPrecision">` +
+      `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${total}" y2="${total}">` +
+      `<stop offset="0" stop-color="${f}"/><stop offset="1" stop-color="${g}"/></linearGradient></defs>` +
+      `<rect width="${total}" height="${total}" fill="${bg}"/><g fill="url(#g)">${shapes}</g></svg>`;
+  }
+
+  function render() {
+    const text = $("text").value;
+    const bytes = updateStats(text);
+    const buttons = ["dlPng", "dlSvg", "copy"];
+    const enable = on => buttons.forEach(b => $(b).disabled = !on);
+
+    if (!text.trim()) {
+      current = null; $("frame").classList.remove("has"); enable(false); setStatus(""); return;
+    }
+    try {
+      const qr = qrcode(0, state.ec);   // 0 = auto-pick smallest version
+      qr.addData(text, "Byte");
+      qr.make();
+      current = { qr, count: qr.getModuleCount() };
+    } catch (e) {
+      current = null; $("frame").classList.remove("has"); enable(false);
+      setStatus(`Too long for a QR code at level ${state.ec} (${bytes.toLocaleString()} bytes, max ≈ ${CAPACITY[state.ec].toLocaleString()}). Shorten it or choose a lower correction level.`, "err");
+      return;
+    }
+    draw($("canvas"), +$("size").value);
+    $("frame").classList.add("has"); enable(true);
+    const v = (current.count - 17) / 4;
+    setStatus(`✓ Version ${v} · ${current.count}×${current.count} modules`, "ok");
+  }
+  const renderSoon = debounce(render, 120);
+
+  // download helpers
+  const download = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+
+  $("dlPng").onclick = () => { download($("canvas").toDataURL("image/png"), "qrcode.png"); toast("PNG downloaded"); };
+  $("dlSvg").onclick = () => {
+    const url = URL.createObjectURL(new Blob([buildSvg()], { type: "image/svg+xml" }));
+    download(url, "qrcode.svg"); setTimeout(() => URL.revokeObjectURL(url), 1000); toast("SVG downloaded");
+  };
+  $("copy").onclick = () => {
+    $("canvas").toBlob(async blob => {
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast("Image copied to clipboard"); }
+      catch { toast("Copy not supported here – use Download"); }
+    });
+  };
+
+  // inputs
+  $("text").addEventListener("input", renderSoon);
+  ["fg1", "fg2", "bg"].forEach(id => $(id).addEventListener("input", renderSoon));
+  $("size").addEventListener("input", () => { $("sizeVal").textContent = $("size").value + " px"; renderSoon(); });
+  $("margin").addEventListener("input", () => { $("marginVal").textContent = $("margin").value; renderSoon(); });
+
+  const bindSeg = (id, key, after) => $(id).addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    [...$(id).children].forEach(x => x.classList.toggle("on", x === b));
+    state[key] = b.dataset.v; if (after) after(); render();
+  });
+  bindSeg("ec", "ec", () => $("ecHint").textContent = EC_HINT[state.ec]);
+  bindSeg("shape", "shape");
+
+  $("clear").onclick = () => { $("text").value = ""; render(); $("text").focus(); };
+  $("paste").onclick = async () => {
+    try { $("text").value = await navigator.clipboard.readText(); render(); }
+    catch { toast("Clipboard access blocked – paste with Ctrl/Cmd+V"); }
+  };
+  $("example").onclick = () => {
+    $("text").value = "https://example.com/products/summer-collection?utm_source=newsletter&utm_medium=email&utm_campaign=season-launch&ref=qr-studio\n\nThanks for scanning! This QR code holds a long block of text, including links, line breaks and emoji 🎉.";
+    render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
